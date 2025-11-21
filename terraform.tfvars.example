@@ -1,0 +1,27 @@
+# Civo Configuration
+civo_token  = "your-civo-api-token-here"
+civo_region = "LON1" # Available regions: LON1, NYC1, FRA1, PHX1
+
+# Project Configuration
+project_name = "civo-infra"
+environment  = "dev"
+
+# Object Store Configuration
+object_store_bucket_name = "terraform-state-bucket"
+
+# OpenVPN VM Configuration
+openvpn_vm_size = "g3.small"
+openvpn_hostname = "openvpn-server"
+ssh_public_key   = "ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQC... your-public-key"
+
+# K3s Cluster Configuration
+k3s_cluster_name     = "k3s-cluster"
+k3s_instance_type    = "g4s.kube.medium" # Default instance type
+k3s_num_target_nodes = 3
+k3s_cni              = "cilium" # Options: flannel, cilium
+k3s_cluster_type     = "k3s"    # Options: k3s, talos
+
+# Firewall Configuration
+allowed_ssh_cidr     = ["0.0.0.0/0"]
+allowed_openvpn_cidr = ["0.0.0.0/0"]
+vpn_client_network   = "10.8.0.0/24"
