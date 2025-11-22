@@ -1,8 +1,3 @@
-variable "civo_token" {
-  description = "Civo API token"
-  type        = string
-  sensitive   = true
-}
 
 variable "civo_region" {
   description = "Civo region to deploy resources"
@@ -22,11 +17,17 @@ variable "environment" {
   default     = "dev"
 }
 
-# Object Store Variables
-variable "object_store_bucket_name" {
-  description = "Name of the object store bucket for Terraform state"
+# Loki Storage Variables
+variable "loki_bucket_name" {
+  description = "Name of the object store bucket for Loki logs"
   type        = string
-  default     = "terraform-state-bucket"
+  default     = "loki-logs"
+}
+
+variable "loki_bucket_size_gb" {
+  description = "Maximum size of the Loki logs bucket in GB"
+  type        = number
+  default     = 500
 }
 
 # OpenVPN VM Variables
@@ -90,13 +91,19 @@ variable "k3s_cluster_type" {
 variable "allowed_ssh_cidr" {
   description = "CIDR blocks allowed to SSH into OpenVPN VM"
   type        = list(string)
-  default     = ["0.0.0.0/0"]
+  default     = ["106.222.203.217/32"]
 }
 
 variable "allowed_openvpn_cidr" {
   description = "CIDR blocks allowed to connect to OpenVPN"
   type        = list(string)
   default     = ["0.0.0.0/0"]
+}
+
+variable "allowed_k8s_api_cidr" {
+  description = "CIDR blocks allowed to access Kubernetes API"
+  type        = list(string)
+  default     = ["10.8.0.0/24"]
 }
 
 variable "vpn_client_network" {

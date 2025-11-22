@@ -50,3 +50,6 @@ kubeconfig*.yml
 # Ignore backup files
 *.backup
 *.bak
+civo-vm
+civo-vm.pub
+civo-think-lab-prod-k3s-cluster-kubeconfig

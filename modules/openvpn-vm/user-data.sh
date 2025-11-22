@@ -22,7 +22,7 @@ set_var EASYRSA_REQ_COUNTRY    "US"
 set_var EASYRSA_REQ_PROVINCE   "California"
 set_var EASYRSA_REQ_CITY       "San Francisco"
 set_var EASYRSA_REQ_ORG        "CivoVPN"
-set_var EASYRSA_REQ_EMAIL      "admin@example.com"
+set_var EASYRSA_REQ_EMAIL      "abhilashshettigar@gmail.com"
 set_var EASYRSA_REQ_OU         "Community"
 set_var EASYRSA_ALGO           "ec"
 set_var EASYRSA_DIGEST         "sha512"
@@ -38,7 +38,7 @@ openvpn --genkey secret pki/ta.key
 # Copy certificates and keys to OpenVPN directory
 cp pki/ca.crt pki/private/ca.key pki/dh.pem pki/issued/server.crt pki/private/server.key pki/ta.key /etc/openvpn/
 
-# Create OpenVPN server configuration
+# Create OpenVPN server configuration with split tunneling
 cat << 'EOF' > /etc/openvpn/server.conf
 port 1194
 proto udp
@@ -51,7 +51,13 @@ auth SHA512
 tls-crypt ta.key
 topology subnet
 server ${VPN_CLIENT_NETWORK_BASE} ${VPN_CLIENT_NETWORK_MASK}
-push "redirect-gateway def1 bypass-dhcp"
+# Split tunneling: only route specific networks through VPN
+# Route Civo private network (K3s cluster nodes and services)
+push "route 192.168.1.0 255.255.255.0"
+# Route other Civo internal ranges if needed
+push "route 10.0.0.0 255.0.0.0"
+push "route 172.16.0.0 255.240.0.0"
+# DNS for private resources
 push "dhcp-option DNS 8.8.8.8"
 push "dhcp-option DNS 8.8.4.4"
 keepalive 10 120

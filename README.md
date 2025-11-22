@@ -9,9 +9,11 @@ This Terraform project provisions a complete infrastructure on Civo Cloud, inclu
 ## Features
 
 - ✅ OpenVPN server with automatic setup and client configuration
+- ✅ **Private K3s cluster** - API accessible only via VPN
 - ✅ K3s cluster with configurable instance types (default: `g4s.kube.medium`)
 - ✅ Configurable CNI plugins (Flannel, Cilium)
-- ✅ Secure firewall rules for all services
+- ✅ **Split tunneling VPN** - public websites remain accessible, K8s traffic via VPN
+- ✅ Secure firewall rules with IP-restricted SSH access
 - ✅ Remote state storage in Civo Object Store
 - ✅ Modular architecture following Terraform best practices
 - ✅ Automatic kubeconfig generation
@@ -91,7 +93,7 @@ The deployment takes approximately 5-10 minutes.
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `civo_region` | `LON1` | Civo region (LON1, NYC1, FRA1, PHX1) |
+| `civo_region` | `LON1` | Civo region (LON1, NYC1, FRA1, PHX1, MUM1) |
 | `project_name` | `civo-infra` | Project name for resource naming |
 | `environment` | `dev` | Environment (dev, staging, prod) |
 | `k3s_instance_type` | `g4s.kube.medium` | Instance type for K3s nodes |
@@ -99,6 +101,9 @@ The deployment takes approximately 5-10 minutes.
 | `k3s_cni` | `cilium` | CNI plugin (flannel, cilium) |
 | `k3s_cluster_type` | `k3s` | Cluster type (k3s, talos) |
 | `openvpn_vm_size` | `g3.small` | OpenVPN VM instance size |
+| `allowed_ssh_cidr` | `["106.222.203.217/32"]` | CIDR blocks allowed to SSH (restricted) |
+| `allowed_openvpn_cidr` | `["0.0.0.0/0"]` | CIDR blocks allowed to connect to VPN |
+| `allowed_k8s_api_cidr` | `["10.8.0.0/24"]` | CIDR blocks for K8s API (VPN only) |
 | `vpn_client_network` | `10.8.0.0/24` | VPN client network CIDR |
 
 ## Outputs
@@ -135,7 +140,11 @@ Key outputs:
 
 ### Accessing K3s Cluster
 
-1. **Get kubeconfig:**
+**IMPORTANT**: The K3s API (port 6443) is only accessible via VPN. You must connect to the VPN before accessing the cluster.
+
+1. **Connect to VPN first** (see "Accessing OpenVPN" section above)
+
+2. **Get kubeconfig:**
    ```bash
    # Save kubeconfig to file
    terraform output -raw k3s_kubeconfig > kubeconfig.yaml
@@ -144,11 +153,84 @@ Key outputs:
    export KUBECONFIG=$(pwd)/kubeconfig-k3s-cluster.yaml
    ```
 
-2. **Verify cluster access:**
+3. **Verify cluster access (with VPN connected):**
    ```bash
    kubectl get nodes
    kubectl get pods --all-namespaces
    ```
+
+**Note**: If you try to access the cluster without VPN, kubectl commands will timeout or fail with connection errors.
+
+### VPN and K8s Integration
+
+This infrastructure uses **split tunneling** to provide secure private access to K8s while keeping public services accessible.
+
+#### How It Works
+1. **VPN Connected**: Routes to K8s cluster (10.0.0.0/8, 172.16.0.0/12, 192.168.1.0/24) go through VPN
+2. **Public Traffic**: HTTP/HTTPS traffic to your hosted websites goes directly (no VPN)
+3. **K8s API**: Port 6443 is firewalled to only accept connections from VPN network (10.8.0.0/24)
+
+#### Accessing Private Services via VPN
+```bash
+# 1. Connect to VPN
+# Import client1.ovpn to your OpenVPN client and connect
+
+# 2. Verify VPN connection
+ip addr show tun0  # Should show 10.8.0.x IP
+
+# 3. Access K8s cluster
+export KUBECONFIG=kubeconfig-k3s-cluster.yaml
+kubectl get nodes  # Works through VPN
+
+# 4. Access private ingress services
+# Configure ingress with internal-only annotations
+```
+
+#### Making Services Public vs Private
+**Public Website (accessible without VPN):**
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: public-website
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+spec:
+  rules:
+  - host: example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: web-service
+            port:
+              number: 80
+```
+
+**Private Admin Panel (VPN-only):**
+```yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: admin-panel
+  annotations:
+    kubernetes.io/ingress.class: "nginx"
+    nginx.ingress.kubernetes.io/whitelist-source-range: "10.8.0.0/24"
+spec:
+  rules:
+  - host: admin.internal.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: admin-service
+            port:
+              number: 8080
+```
 
 ### Remote State Configuration
 
@@ -260,11 +342,38 @@ terraform destroy
 
 ## Security Considerations
 
-1. **SSH Access**: Restrict `allowed_ssh_cidr` to your IP range
-2. **VPN Access**: Limit `allowed_openvpn_cidr` to known networks
-3. **API Tokens**: Never commit `terraform.tfvars` to version control
-4. **Client Certificates**: Store OpenVPN client configs securely
-5. **Kubeconfig**: Protect kubeconfig files (chmod 600)
+### Network Security
+1. **SSH Access**: 
+   - Default restricted to `106.222.203.217/32`
+   - Only accessible from your whitelisted IP
+   - Update `allowed_ssh_cidr` in `terraform.tfvars` to change
+
+2. **K8s API Access**:
+   - **Fully private** - only accessible via VPN (10.8.0.0/24)
+   - Public internet access to port 6443 is blocked
+   - Must connect to VPN before using kubectl
+
+3. **VPN Access**: 
+   - OpenVPN connection (port 1194/UDP) is open to `0.0.0.0/0`
+   - Protected by client certificates (TLS-crypt)
+   - Limit `allowed_openvpn_cidr` if needed for additional security
+
+4. **Public Services**:
+   - HTTP (80) and HTTPS (443) remain public for hosted websites
+   - Split tunneling allows public access to websites
+   - Private admin interfaces should use VPN-only ingress
+
+### Data Security
+1. **API Tokens**: Never commit `terraform.tfvars` to version control
+2. **Client Certificates**: Store OpenVPN client configs (`.ovpn`) securely
+3. **Kubeconfig**: Protect kubeconfig files with `chmod 600`
+4. **State Files**: Contains sensitive data - use remote backend with encryption
+
+### Split Tunneling Benefits
+- Public users access websites normally (no VPN needed)
+- Administrators use VPN for kubectl and SSH access
+- Reduces VPN bandwidth for public traffic
+- Selective routing for private vs public services
 
 ## Support
 

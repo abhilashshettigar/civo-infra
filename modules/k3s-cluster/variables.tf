@@ -42,3 +42,8 @@ variable "firewall_id" {
   description = "ID of the firewall to attach to the cluster"
   type        = string
 }
+
+variable "kubernetes_version" {
+  description = "k3s version"
+  type = string
+}

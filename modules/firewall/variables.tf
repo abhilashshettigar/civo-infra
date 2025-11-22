@@ -19,3 +19,9 @@ variable "allowed_openvpn_cidr" {
   type        = list(string)
   default     = ["0.0.0.0/0"]
 }
+
+variable "allowed_k8s_api_cidr" {
+  description = "CIDR blocks allowed to access Kubernetes API"
+  type        = list(string)
+  default     = ["10.8.0.0/24"]
+}

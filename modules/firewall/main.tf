@@ -1,70 +1,58 @@
 resource "civo_firewall" "main" {
   name                 = "${var.project_name}-${var.environment}-firewall"
   create_default_rules = false
-}
 
-# SSH access rule
-resource "civo_firewall_rule" "ssh" {
-  firewall_id = civo_firewall.main.id
-  protocol    = "tcp"
-  start_port  = "22"
-  end_port    = "22"
-  cidr        = var.allowed_ssh_cidr
-  direction   = "ingress"
-  label       = "SSH access"
-}
+  # SSH access rule
+  ingress_rule {
+    protocol   = "tcp"
+    port_range = "22"
+    cidr       = var.allowed_ssh_cidr
+    label      = "SSH access"
+    action     = "allow"
+  }
 
-# OpenVPN UDP rule
-resource "civo_firewall_rule" "openvpn_udp" {
-  firewall_id = civo_firewall.main.id
-  protocol    = "udp"
-  start_port  = "1194"
-  end_port    = "1194"
-  cidr        = var.allowed_openvpn_cidr
-  direction   = "ingress"
-  label       = "OpenVPN UDP"
-}
+  # OpenVPN UDP rule - COMMENTED OUT
+  # ingress_rule {
+  #   protocol   = "udp"
+  #   port_range = "1194"
+  #   cidr       = var.allowed_openvpn_cidr
+  #   label      = "OpenVPN UDP"
+  #   action     = "allow"
+  # }
 
-# HTTP access rule
-resource "civo_firewall_rule" "http" {
-  firewall_id = civo_firewall.main.id
-  protocol    = "tcp"
-  start_port  = "80"
-  end_port    = "80"
-  cidr        = ["0.0.0.0/0"]
-  direction   = "ingress"
-  label       = "HTTP access"
-}
+  # HTTP access rule
+  ingress_rule {
+    protocol   = "tcp"
+    port_range = "80"
+    cidr       = ["0.0.0.0/0"]
+    label      = "HTTP access"
+    action     = "allow"
+  }
 
-# HTTPS access rule
-resource "civo_firewall_rule" "https" {
-  firewall_id = civo_firewall.main.id
-  protocol    = "tcp"
-  start_port  = "443"
-  end_port    = "443"
-  cidr        = ["0.0.0.0/0"]
-  direction   = "ingress"
-  label       = "HTTPS access"
-}
+  # HTTPS access rule
+  ingress_rule {
+    protocol   = "tcp"
+    port_range = "443"
+    cidr       = ["0.0.0.0/0"]
+    label      = "HTTPS access"
+    action     = "allow"
+  }
 
-# Kubernetes API Server access (for K3s)
-resource "civo_firewall_rule" "k8s_api" {
-  firewall_id = civo_firewall.main.id
-  protocol    = "tcp"
-  start_port  = "6443"
-  end_port    = "6443"
-  cidr        = ["0.0.0.0/0"]
-  direction   = "ingress"
-  label       = "Kubernetes API"
-}
+  # Kubernetes API Server access (for K3s) - publicly accessible
+  ingress_rule {
+    protocol   = "tcp"
+    port_range = "6443"
+    cidr       = ["0.0.0.0/0"]
+    label      = "Kubernetes API (Public)"
+    action     = "allow"
+  }
 
-# Allow all outbound traffic
-resource "civo_firewall_rule" "outbound" {
-  firewall_id = civo_firewall.main.id
-  protocol    = "tcp"
-  start_port  = "1"
-  end_port    = "65535"
-  cidr        = ["0.0.0.0/0"]
-  direction   = "egress"
-  label       = "All outbound"
+  # Allow all outbound traffic
+  egress_rule {
+    protocol   = "tcp"
+    port_range = "1-65535"
+    cidr       = ["0.0.0.0/0"]
+    label      = "All outbound"
+    action     = "allow"
+  }
 }

@@ -6,8 +6,9 @@ civo_region = "LON1" # Available regions: LON1, NYC1, FRA1, PHX1
 project_name = "civo-infra"
 environment  = "dev"
 
-# Object Store Configuration
-object_store_bucket_name = "terraform-state-bucket"
+# Loki Storage Configuration
+loki_bucket_name    = "loki-logs"
+loki_bucket_size_gb = 500
 
 # OpenVPN VM Configuration
 openvpn_vm_size = "g3.small"

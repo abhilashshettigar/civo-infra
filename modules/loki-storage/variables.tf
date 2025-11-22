@@ -1,5 +1,5 @@
 variable "bucket_name" {
-  description = "Name of the object store bucket"
+  description = "Name of the Loki logs bucket"
   type        = string
 }
 
